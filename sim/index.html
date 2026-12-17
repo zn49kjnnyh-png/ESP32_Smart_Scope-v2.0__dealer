@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ESP32 智能瞄具 · 实物功能模拟器</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel2: #1c232c;
+    --line: #2b3440;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #4fd1c5;
+    --oled: #d8f8ee;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 20% -10%, #16202b 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 24px 8px;
+  }
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0 0 6px;
+    letter-spacing: .5px;
+  }
+  header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+    display: grid;
+    grid-template-columns: 520px minmax(320px, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- 设备 ---------- */
+  .device {
+    background: linear-gradient(180deg, #232c36, #161c24);
+    border: 1px solid #303b47;
+    border-radius: 22px;
+    padding: 20px 20px 16px;
+    box-shadow: 0 24px 50px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .screen-frame {
+    background: #050709;
+    border: 1px solid #000;
+    border-radius: 10px;
+    padding: 10px;
+    box-shadow: inset 0 0 30px rgba(0,0,0,.9), 0 0 0 1px #2a333d;
+  }
+  canvas#oled, canvas#oled_raw {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    background: #000;
+    border-radius: 4px;
+  }
+  canvas#oled {
+    filter: drop-shadow(0 0 6px rgba(79,209,197,.35));
+  }
+  .raw-frame {
+    margin-top: 12px;
+    opacity: .86;
+  }
+  .raw-frame canvas#oled_raw {
+    filter: drop-shadow(0 0 5px rgba(255,159,67,.28));
+  }
+  .raw-label {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: .4px;
+    text-align: center;
+  }
+  .raw-frame .raw-label {
+    color: #b98a5a;
+  }
+  .screen-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 10px 4px 0;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: .4px;
+  }
+  .led {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #2b3440; display: inline-block; margin-right: 6px;
+    vertical-align: middle;
+  }
+  .led.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+  /* ---------- 按键 ---------- */
+  .pad {
+    margin-top: 18px;
+    display: grid;
+    grid-template-columns: repeat(3, 62px);
+    grid-template-rows: repeat(2, 52px);
+    gap: 8px;
+    justify-content: center;
+  }
+  button {
+    font-family: inherit;
+    color: var(--text);
+    background: linear-gradient(180deg, #2b3642, #1a2129);
+    border: 1px solid #3a4653;
+    border-radius: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform .06s, background .15s, border-color .15s;
+    user-select: none;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active, button.pressed {
+    transform: translateY(1px);
+    background: linear-gradient(180deg, #1a2129, #10151b);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  button.enter {
+    grid-column: 1 / span 3;
+    font-weight: 600;
+    letter-spacing: 2px;
+  }
+  .hint {
+    margin-top: 14px;
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.7;
+  }
+  kbd {
+    background: #212a34;
+    border: 1px solid #333f4c;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 10.5px;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+
+  /* ---------- 侧栏 ---------- */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 18px 20px;
+  }
+  .panel + .panel { margin-top: 18px; }
+  .panel h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    letter-spacing: .6px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .panel .sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin: 0 0 14px;
+    line-height: 1.6;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 92px 1fr 62px;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 12.5px;
+  }
+  .row label { color: var(--muted); }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: #2b3440;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #0d1117;
+    cursor: pointer;
+  }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .actions button { flex: 1; padding: 9px 10px; font-size: 12.5px; border-radius: 8px; }
+  .log {
+    margin-top: 12px;
+    height: 96px;
+    overflow: auto;
+    background: #0b1016;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px;
+    color: #7ee0c9;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #21303a;
+    color: var(--accent);
+    margin-left: 6px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>ESP32 智能辅助瞄准系统 · 网页模拟器 <span class="badge">与固件同源字模</span></h1>
+  <p>点阵字体与位图直接从 <code>src/cjk_font.h</code>、<code>glcdfont.c</code> 和准星位图提取；页面布局、按键逻辑、弹道模型（水弹三点校准 / 软弹空气动力学）按当前固件 1:1 复刻。</p>
+</header>
+
+<main>
+  <section class="device">
+    <div class="screen-frame">
+      <canvas id="oled" width="128" height="64"></canvas>
+      <div class="raw-label">镜片后所见（正常）</div>
+    </div>
+    <div class="screen-foot">
+      <span><span class="led" id="powerLed"></span><span id="modeLabel">待机</span></span>
+      <span>SSD1306 128×64 · I²C 0x3C</span>
+    </div>
+
+    <div class="screen-frame raw-frame">
+      <canvas id="oled_raw" width="128" height="64"></canvas>
+      <div class="raw-label">直视屏幕（左右镜像）</div>
+    </div>
+
+    <div class="pad">
+      <button data-key="up">▲ 上</button>
+      <button data-key="down">▼ 下</button>
+      <button data-key="enter" class="enter" style="grid-row:1; grid-column:3;">确认</button>
+      <button data-key="left" style="grid-row:2; grid-column:1;">◀ 左</button>
+      <button data-key="right" style="grid-row:2; grid-column:2;">▶ 右</button>
+      <button id="powerBtn" style="grid-row:2; grid-column:3;">电源</button>
+    </div>
+
+    <div class="hint">
+      键盘：<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> + <kbd>Enter</kbd> 对应五个按键；<kbd>空格</kbd> 开机（按住 <kbd>Enter</kbd> 再开机进入菜单）
+    </div>
+  </section>
+
+  <div>
+    <section class="panel">
+      <h2>开机 / 电源</h2>
+      <p class="sub">固件逻辑：开机时按住「确认」进入菜单模式，否则进入主显示。断电后重新上电才会重新判断。</p>
+      <div class="actions">
+        <button id="bootMain">开机 → 主显示</button>
+        <button id="bootMenu">开机 → 菜单</button>
+        <button id="powerOff">断电</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>传感器模拟</h2>
+      <p class="sub">真实设备上由 TOF、MPU6050、电子罗盘提供；这里用滑杆注入同样的输入。</p>
+      <div class="row">
+        <label>测距距离</label>
+        <input type="range" id="sDist" min="0" max="40" step="0.1" value="12.5">
+        <output id="oDist">12.5 m</output>
+      </div>
+      <div class="row">
+        <label>风速</label>
+        <input type="range" id="sWind" min="0" max="20" step="0.1" value="0">
+        <output id="oWind">0.0 m/s</output>
+      </div>
+      <div class="row">
+        <label>风向</label>
+        <input type="range" id="sWindDir" min="0" max="360" step="1" value="90">
+        <output id="oWindDir">90°</output>
+      </div>
+      <div class="row">
+        <label>横滚角</label>
+        <input type="range" id="sRoll" min="-30" max="30" step="0.5" value="0">
+        <output id="oRoll">0.0°</output>
+      </div>
+      <div class="row">
+        <label>罗盘航向</label>
+        <input type="range" id="sHeading" min="0" max="359" step="1" value="218">
+        <output id="oHeading">218°</output>
+      </div>
+      <div class="row" style="align-items:start;">
+        <label>自检模拟</label>
+        <div style="display:flex; gap:14px; font-size:12px; color:var(--muted); flex-wrap:wrap;">
+          <label style="display:flex;align-items:center;gap:4px;"><input type="checkbox" id="stOled" checked> 屏幕</label>
+          <label style="display:flex;align-items:center;gap:4px;"><input type="checkbox" id="stMpu" checked> 陀螺</label>
+          <label style="display:flex;align-items:center;gap:4px;"><input type="checkbox" id="stHmc" checked> 罗盘</label>
+        </div>
+        <output></output>
+      </div>
+      <div class="row">
+        <label>震动强度</label>
+        <input type="range" id="sVib" min="0" max="10" step="0.1" value="3">
+        <output id="oVib">3.0</output>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>数据与日志</h2>
+      <p class="sub">配置写入 localStorage，模拟固件的 EEPROM；刷新页面不会丢。</p>
+      <div class="actions">
+        <button id="resetCfg">恢复出厂配置</button>
+        <button id="saveCfg">导出配置 JSON</button>
+      </div>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+</main>
+
+<script>window.addEventListener('error', function (e) {
+  var el = document.getElementById('log');
+  if (el) el.textContent = 'JS 错误: ' + e.message + ' @line ' + e.lineno;
+});</script>
+<script src="assets.js"></script>
+<script src="logo_assets.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
